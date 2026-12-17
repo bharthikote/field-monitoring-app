@@ -77,6 +77,27 @@ class Repository(
         response.user
     }
 
+    /** Replaces a temporary password (KT App accounts) with the user's own. */
+    suspend fun changePassword(current: String, new: String) = withContext(io) {
+        remote.postJson("/auth/change-password", AppJson.encodeToString(mapOf("currentPassword" to current, "newPassword" to new)))
+        session()?.let { s ->
+            store.putValue(KEY_SESSION, AppJson.encodeToString(s.copy(user = s.user.copy(mustChangePassword = false))))
+        }
+    }
+
+    // --- Notifications (shown on the phone by the sync worker) ---
+
+    /** Unread notifications not yet shown on this phone; remembers them as shown. */
+    suspend fun newNotifications(): List<AppNotification> = withContext(io) {
+        val list = AppJson.decodeFromString<NotificationList>(remote.get("/notifications")).notifications
+            .filter { !it.read }
+        val shown = store.getValue(KEY_NOTIFIED)?.split(',')?.toSet().orEmpty()
+        val fresh = list.filter { it.id !in shown }
+        // Keep the remembered list short: only ids the server still returns.
+        store.putValue(KEY_NOTIFIED, (list.map { it.id }.toSet()).joinToString(","))
+        fresh
+    }
+
     /** Logging out wipes the phone's copy, so it refuses while work is unsent unless [force]. */
     fun logout(force: Boolean): Boolean {
         val unsent = store.byState(RecordState.PENDING) + store.byState(RecordState.ATTENTION)
@@ -517,6 +538,7 @@ class Repository(
         const val KEY_VISITS = "visits:"
         const val KEY_ISSUES = "issues:"
         const val KEY_FEED = "feed"
+        const val KEY_NOTIFIED = "notified-ids"
         const val KEY_NEEDS_ACTION = "issues-needs-action"
     }
 }

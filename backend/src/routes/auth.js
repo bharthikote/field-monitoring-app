@@ -5,6 +5,7 @@ import { pool } from '../db/pool.js';
 import { SELF_REGISTER_ROLES as ROLES } from '../roles.js';
 import { generateUniqueUserCode } from '../db/userCode.js';
 import { loginRateLimit } from '../middleware/loginRateLimit.js';
+import { requireAuth } from '../middleware/requireAuth.js';
 
 export const authRouter = Router();
 
@@ -91,6 +92,25 @@ authRouter.post('/auth/login', loginRateLimit, async (req, res) => {
       email: user.email,
       role: user.role,
       status: user.status,
+      mustChangePassword: user.must_change_password === true,
     },
   });
+});
+
+// Users imported from the KT App start with a temporary password and must
+// choose their own before using the app; anyone can change theirs here.
+authRouter.post('/auth/change-password', requireAuth, async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword) return res.status(400).json({ error: 'Enter your current and new password' });
+  if (newPassword.length < 8) return res.status(400).json({ error: 'Use at least 8 characters for the new password' });
+  if (newPassword === currentPassword) return res.status(400).json({ error: 'Choose a password different from the temporary one' });
+  const result = await pool.query('select password_hash from users where id = $1', [req.user.userId]);
+  if (!result.rowCount || !(await bcrypt.compare(currentPassword, result.rows[0].password_hash))) {
+    return res.status(400).json({ error: 'Your current password is not correct' });
+  }
+  await pool.query(
+    'update users set password_hash = $2, must_change_password = false, updated_at = now() where id = $1',
+    [req.user.userId, await bcrypt.hash(newPassword, 10)],
+  );
+  res.json({ ok: true });
 });

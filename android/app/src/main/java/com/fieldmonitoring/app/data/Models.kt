@@ -21,6 +21,8 @@ data class User(
     val email: String? = null,
     val role: String,
     val status: String? = null,
+    /** Accounts imported from the KT App start with a temporary password. */
+    val mustChangePassword: Boolean = false,
 )
 
 @Serializable
@@ -57,6 +59,8 @@ data class Farmer(
     @SerialName("district_name") val districtName: String? = null,
     @SerialName("state_name") val stateName: String? = null,
     @SerialName("country_name") val countryName: String? = null,
+    /** Imported from the KT App: details are kept up to date from KT and can't be edited here. */
+    @SerialName("from_kt") val fromKt: Boolean = false,
 )
 
 @Serializable
@@ -76,6 +80,7 @@ data class DemoPlot(
     @SerialName("village_id") val villageId: String,
     @SerialName("village_name") val villageName: String? = null,
     @SerialName("district_name") val districtName: String? = null,
+    @SerialName("from_kt") val fromKt: Boolean = false,
 ) {
     /**
      * Demo plots and adoption plots are one list: the plot's "Demo Type"
@@ -155,6 +160,20 @@ data class Issue(
     @SerialName("resolved_at") val resolvedAt: String? = null,
     @SerialName("closed_at") val closedAt: String? = null,
 )
+
+/** GET /notifications - e.g. "You've been assigned a new issue: Wilting". */
+@Serializable
+data class AppNotification(
+    val id: String,
+    @SerialName("issue_id") val issueId: String? = null,
+    val type: String = "",
+    val message: String = "",
+    val read: Boolean = false,
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class NotificationList(val notifications: List<AppNotification> = emptyList())
 
 @Serializable
 data class IssueList(val issues: List<Issue> = emptyList())

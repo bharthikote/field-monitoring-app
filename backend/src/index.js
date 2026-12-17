@@ -31,6 +31,7 @@ import { countriesRouter } from './routes/countries.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { syncRouter } from './routes/sync.js';
 import { feedRouter } from './routes/feed.js';
+import { ktImportRouter } from './routes/ktImport.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(__dirname, '..', 'public');
@@ -55,6 +56,9 @@ app.set('trust proxy', 1);
 // the phone app isn't a browser, so nothing legitimate needs cross-origin
 // access. Off unless ALLOWED_ORIGINS (comma-separated) is set.
 app.use(cors({ origin: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()) : false }));
+// The KT import sends one large JSON document per run (a few MB), so it gets
+// its own body limit; every other route keeps the default 100 kB.
+app.use('/admin/kt-import', express.json({ limit: '20mb' }), ktImportRouter);
 app.use(express.json());
 app.use(healthRouter);
 app.use(authRouter);

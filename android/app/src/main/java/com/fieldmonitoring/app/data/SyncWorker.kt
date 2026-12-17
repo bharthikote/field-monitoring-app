@@ -25,6 +25,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val repository = (applicationContext as FieldSightApp).repository
         if (repository.session() == null) return Result.success()
         val status = repository.syncNow()
+        // New issues for this user (e.g. a problem raised on one of a TFO's demos).
+        runCatching { Notifier.show(applicationContext, repository.newNotifications()) }
         // No connection after all: try again later with backoff. Any other
         // problem is shown to the user rather than retried in a loop.
         return if (status.lastError != null && status.pending > 0) Result.retry() else Result.success()

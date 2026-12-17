@@ -110,7 +110,7 @@ function handleFileUpload(req, res, next) {
 export const SELECT_FARMERS = `
   select f.id, f.name, f.phone, f.created_at, f.status,
     f.photo_url, f.farmer_type, f.gender, f.age, f.birth_date::text as birth_date, f.address,
-    f.education_level, f.literacy, f.phone_type, f.social_media, f.email,
+    f.education_level, f.literacy, f.phone_type, f.social_media, f.email, (f.kt_farmer_id is not null) as from_kt,
     f.village_id, vi.name as village_name, b.name as block_name, di.name as district_name,
     s.name as state_name, co.name as country_name, co.id as country_id
   from farmers f

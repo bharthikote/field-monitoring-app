@@ -35,6 +35,7 @@ sealed interface Screen {
     data class IssueDetail(val issueId: String) : Screen
     data object Messages : Screen
     data object AddFarmer : Screen
+    data object ChangePassword : Screen
     data object Feed : Screen
     data object NewPost : Screen
     data class FeedComments(val postId: String) : Screen
@@ -56,7 +57,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val repo: Repository = (app as FieldSightApp).repository
     val status = repo.status
 
-    private val stack = mutableStateListOf<Screen>(if (repo.session() != null) Screen.Home else Screen.Login)
+    private val stack = mutableStateListOf<Screen>(
+        when {
+            repo.session() == null -> Screen.Login
+            repo.session()?.user?.mustChangePassword == true -> Screen.ChangePassword
+            else -> Screen.Home
+        },
+    )
+
+    /** The temporary password typed at login, so the change-password screen needn't ask for it again. */
+    private var temporaryPassword: String? = null
+    var passwordBusy by mutableStateOf(false)
+        private set
+    var passwordError: String? by mutableStateOf(null)
+        private set
     val screen: Screen get() = stack.last()
     val canGoBack: Boolean get() = stack.size > 1
 
@@ -119,10 +133,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         loginError = null
         viewModelScope.launch {
             try {
-                user = repo.login(identifier, password)
-                resetTo(Screen.Home)
-                message = "Downloading your villages, farmers and plots..."
-                sync(quiet = false)
+                val loggedIn = repo.login(identifier, password)
+                user = loggedIn
+                if (loggedIn.mustChangePassword) {
+                    temporaryPassword = password
+                    resetTo(Screen.ChangePassword)
+                } else {
+                    resetTo(Screen.Home)
+                    message = "Downloading your villages, farmers and plots..."
+                    sync(quiet = false)
+                }
             } catch (e: ApiException) {
                 loginError = if (e.offline) "Logging in needs internet. Connect and try again." else e.message
             } finally {
@@ -130,6 +150,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** First login of a KT App account: replace the temporary password, then start. */
+    fun changePassword(current: String, new: String, confirm: String) {
+        val currentPassword = temporaryPassword ?: current
+        passwordError = when {
+            currentPassword.isBlank() -> "Enter the temporary password you were given"
+            new.length < 8 -> "Use at least 8 characters"
+            new != confirm -> "The two new passwords don't match"
+            new == currentPassword -> "Choose a password different from the temporary one"
+            else -> null
+        }
+        if (passwordError != null) return
+        passwordBusy = true
+        viewModelScope.launch {
+            try {
+                repo.changePassword(currentPassword, new)
+                temporaryPassword = null
+                user = repo.session()?.user
+                resetTo(Screen.Home)
+                message = "Password saved. Downloading your villages, farmers and demos..."
+                sync(quiet = false)
+            } catch (e: ApiException) {
+                passwordError = if (e.offline) "Setting your password needs internet. Connect and try again." else e.message
+            } finally {
+                passwordBusy = false
+            }
+        }
+    }
+
+    val knowsTemporaryPassword: Boolean get() = temporaryPassword != null
 
     fun sync(quiet: Boolean = false) {
         viewModelScope.launch {
@@ -160,8 +210,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Downloaded farmers plus the ones registered on this phone and not sent yet (those first). */
     val farmers: List<Farmer> get() = dataVersion.let { repo.localFarmers() + repo.bundle().farmers }
 
-    /** Data Enumerators can view farmers but not register them (same rule as the server). */
-    val canAddFarmers: Boolean get() = user?.role != "data_enumerator"
+    /**
+     * Farmers are created in the KT App (decision 2026-12-17); only Admin and
+     * Super Admin can still add one here, e.g. to fix a gap.
+     */
+    val canAddFarmers: Boolean get() = user?.role in setOf("admin", "super_admin")
 
     /** Saves a new farmer on the phone. Returns an error to show, or null when saved. */
     fun saveFarmer(draft: FarmerDraft): String? {

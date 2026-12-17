@@ -18,7 +18,7 @@ const CYCLES = [
 
 export const SELECT_DEMO_PLOTS = `
   select dp.id, dp.farmer_id, dp.farmer_name, dp.farmer_phone, dp.demo_status, dp.plot_type, dp.cycle, dp.created_at,
-    dp.gps_lat, dp.gps_lng,
+    dp.gps_lat, dp.gps_lng, (dp.kt_crop_row_id is not null) as from_kt,
     c.name as crop_name, v.name as variety_name,
     dp.village_id, vi.name as village_name, b.name as block_name, di.name as district_name,
     s.name as state_name, co.name as country_name

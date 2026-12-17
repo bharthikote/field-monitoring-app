@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -92,6 +93,10 @@ fun PlotDetailScreen(vm: AppViewModel, plotId: String) {
                         fontSize = 18.sp,
                         modifier = Modifier.weight(1f),
                     )
+                    if (plot.fromKt) {
+                        StatusPill("From KT App", PillKind.Neutral)
+                        Spacer(Modifier.width(8.dp))
+                    }
                     TonalChip(plot.cropName) {}
                 }
                 Spacer(Modifier.height(6.dp))

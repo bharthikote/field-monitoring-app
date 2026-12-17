@@ -1,6 +1,13 @@
 package com.fieldmonitoring.app.ui
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.fieldmonitoring.app.data.Notifier
+import com.fieldmonitoring.app.ui.screens.ChangePasswordScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,11 +55,27 @@ import com.fieldmonitoring.app.ui.theme.Fs
 import kotlinx.coroutines.launch
 
 @Composable
-fun FieldSightRoot(vm: AppViewModel = viewModel()) {
+fun FieldSightRoot(openRequest: String? = null, onOpenHandled: () -> Unit = {}, vm: AppViewModel = viewModel()) {
     val status by vm.status.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    // Opened from an issue notification: go to the Issues tab.
+    LaunchedEffect(openRequest, vm.user) {
+        if (openRequest == Notifier.OPEN_ISSUES && vm.user != null && vm.screen != Screen.ChangePassword) {
+            vm.selectTab(Screen.Issues)
+            onOpenHandled()
+        }
+    }
+    // Android 13+ asks once whether FieldSight may show notifications (issues on your demos).
+    val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(vm.user) {
+        if (vm.user != null && Build.VERSION.SDK_INT >= 33 && !Notifier.canNotify(context)) {
+            notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     LaunchedEffect(vm.message) {
         vm.message?.let {
@@ -65,9 +88,9 @@ fun FieldSightRoot(vm: AppViewModel = viewModel()) {
     }
 
     val screen = vm.screen
-    if (screen is Screen.Login) {
+    if (screen is Screen.Login || screen is Screen.ChangePassword) {
         Box(Modifier.fillMaxSize()) {
-            LoginScreen(vm)
+            if (screen is Screen.Login) LoginScreen(vm) else ChangePasswordScreen(vm)
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
         return
@@ -111,7 +134,7 @@ fun FieldSightRoot(vm: AppViewModel = viewModel()) {
                         Screen.Feed -> FeedScreen(vm)
                         Screen.NewPost -> NewPostScreen(vm)
                         is Screen.FeedComments -> FeedCommentsScreen(vm, screen.postId)
-                        Screen.Login -> Unit
+                        Screen.Login, Screen.ChangePassword -> Unit
                     }
                 }
                 if (vm.showBottomBar) {

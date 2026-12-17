@@ -109,6 +109,7 @@ fun FarmerDetailScreen(vm: AppViewModel, farmerId: String) {
                     ) { Icon(AppIcons.Person, null, tint = Fs.LabelMuted, modifier = Modifier.size(56.dp)) }
                     Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(farmer.name, color = Fs.Primary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        if (farmer.fromKt) StatusPill("From KT App", PillKind.Neutral)
                         farmer.farmerType?.let {
                             Text(Format.label(it), color = Fs.OnSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
