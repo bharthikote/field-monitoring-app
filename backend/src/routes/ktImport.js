@@ -21,6 +21,9 @@ const ROLES = ['tfo', 'supervisor', 'team_lead', 'country_manager', 'admin', 'le
 const DEMO_STATUS = { P: 'ongoing', C: 'completed', T: 'terminated' };
 // Roles whose coverage is the whole country rather than their KT villages.
 const COUNTRY_WIDE = ['country_manager', 'admin'];
+// More leavers than this in one run looks like a fault in KT's data, so
+// nobody is locked out and the report says so.
+const MAX_DEACTIVATIONS = 10;
 
 function keyOk(req) {
   const expected = process.env.KT_IMPORT_KEY;
@@ -117,7 +120,7 @@ ktImportRouter.post('/', async (req, res) => {
   const dryRun = req.query.dryRun === '1';
 
   const stats = {};
-  const report = { unmatchedOwners: [], sharedPhones: [], skipped: [], newUsers: [] };
+  const report = { unmatchedOwners: [], sharedPhones: [], skipped: [], newUsers: [], deactivatedUsers: [] };
   const run = await pool.query('insert into kt_import_runs (scope) values ($1) returning id', [`${d.country.name}${dryRun ? ' (dry run)' : ''}`]);
   const runId = run.rows[0].id;
 
@@ -211,6 +214,28 @@ ktImportRouter.post('/', async (req, res) => {
       }
     }
     stats.usersCreated = create.length;
+
+    // --- Leavers: people KT marks inactive or deleted lose access (decision
+    // 2026-12-26). Only accounts this import created (reviewed_by = system):
+    // one made by hand in FieldSight stays an admin's call. Being absent from
+    // d.users is not enough - KT has to say so in d.inactiveUsers.
+    const current = new Set((d.users || []).map((u) => u.ktId));
+    const gone = (d.inactiveUsers || []).filter((id) => Number.isInteger(id) && !current.has(id));
+    const leavers = gone.length
+      ? (await client.query(
+        `select id, user_code, role from users
+         where kt_user_id = any($1::int[]) and reviewed_by = $2 and status = 'approved'`,
+        [gone, system],
+      )).rows
+      : [];
+    stats.usersDeactivated = 0;
+    if (leavers.length > MAX_DEACTIVATIONS) {
+      report.skipped.push({ why: `${leavers.length} accounts are inactive in KT, more than ${MAX_DEACTIVATIONS} in one run; none were deactivated - check KT` });
+    } else if (leavers.length) {
+      await client.query(`update users set status = 'deactivated', updated_at = now() where id = any($1::uuid[])`, [leavers.map((u) => u.id)]);
+      stats.usersDeactivated = leavers.length;
+      report.deactivatedUsers = leavers.map((u) => ({ userCode: u.user_code, role: u.role }));
+    }
 
     // --- Coverage from KT: replace this import's rows, never touch manual ones ---
     const villagesByUser = new Map();
