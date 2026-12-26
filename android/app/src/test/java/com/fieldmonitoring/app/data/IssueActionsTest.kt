@@ -89,5 +89,15 @@ class IssueActionsTest {
         assertEquals(RecordState.ATTENTION, record.state)
         assertEquals("This issue is not waiting to be started", record.error)
         assertEquals(1, repo.status.value.attention)
+
+        // Listed even though the issue itself is not (or no longer) in the user's lists.
+        val listed = repo.attentionRecords().single()
+        assertEquals("Issue: Start work", listed.title)
+        assertEquals("This issue is no longer in your list", listed.detail)
+        assertEquals("This issue is not waiting to be started", listed.error)
+
+        repo.discardRecord(listed.id)
+        assertTrue(repo.attentionRecords().isEmpty())
+        assertEquals(0, repo.status.value.attention)
     }
 }

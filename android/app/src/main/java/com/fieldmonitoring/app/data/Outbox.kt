@@ -44,3 +44,6 @@ interface OutboxStore {
     fun putValue(key: String, value: String)
     fun clearAll()
 }
+
+/** A record the server refused, in words the user can recognise (the Needs attention screen). */
+data class AttentionRecord(val id: String, val title: String, val detail: String, val error: String, val createdAt: Long)

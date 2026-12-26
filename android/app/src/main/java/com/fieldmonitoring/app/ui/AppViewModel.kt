@@ -36,6 +36,7 @@ sealed interface Screen {
     data object Messages : Screen
     data object AddFarmer : Screen
     data object ChangePassword : Screen
+    data object Attention : Screen
     data object Feed : Screen
     data object NewPost : Screen
     data class FeedComments(val postId: String) : Screen

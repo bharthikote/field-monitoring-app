@@ -230,6 +230,31 @@ class Repository(
 
     fun cachedIssuesNeedingAction(): Int = store.getValue(KEY_NEEDS_ACTION)?.toIntOrNull() ?: 0
 
+    /** Records the server refused, newest first, described so the user can recognise them. */
+    fun attentionRecords(): List<AttentionRecord> = store.byState(RecordState.ATTENTION)
+        .sortedByDescending { it.createdAt }
+        .map { record ->
+            val (title, detail) = runCatching { describe(record) }.getOrDefault("Saved record" to "")
+            AttentionRecord(record.id, title, detail, record.error ?: "The server refused this record", record.createdAt)
+        }
+
+    private fun describe(record: OutboxRecord): Pair<String, String> = when (record.kind) {
+        RecordKind.VISIT -> {
+            val draft = AppJson.decodeFromString<VisitDraft>(record.body)
+            val plot = bundle().demoPlots.firstOrNull { it.id == draft.demoPlotId }
+            "Visit" to (plot?.let { "${it.farmerName} - ${it.cropName}" } ?: draft.comments.take(80))
+        }
+        RecordKind.ISSUE_ACTION -> {
+            val draft = AppJson.decodeFromString<IssueActionDraft>(record.body)
+            val issue = cachedIssue(draft.issueId)
+            "Issue: ${draft.issueAction?.label ?: "action"}" to
+                (issue?.let { listOfNotNull(it.issueTypeName, it.farmerName).joinToString(" - ") } ?: "This issue is no longer in your list")
+        }
+        RecordKind.FARMER -> "New farmer" to AppJson.decodeFromString<FarmerDraft>(record.body).name
+        RecordKind.FEED_POST -> "Feed story" to AppJson.decodeFromString<FeedDraft>(record.body).caption.take(80)
+        else -> "Saved record" to ""
+    }
+
     fun retryRecord(id: String) {
         store.retry(id)
         refreshCounts()

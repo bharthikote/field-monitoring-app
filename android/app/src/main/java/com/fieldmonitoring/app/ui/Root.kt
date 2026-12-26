@@ -43,6 +43,7 @@ import com.fieldmonitoring.app.ui.screens.FeedCommentsScreen
 import com.fieldmonitoring.app.ui.screens.FeedScreen
 import com.fieldmonitoring.app.ui.screens.NewPostScreen
 import com.fieldmonitoring.app.ui.screens.AppDrawer
+import com.fieldmonitoring.app.ui.screens.AttentionScreen
 import com.fieldmonitoring.app.ui.screens.FarmerDetailScreen
 import com.fieldmonitoring.app.ui.screens.FarmersScreen
 import com.fieldmonitoring.app.ui.screens.HomeScreen
@@ -131,6 +132,7 @@ fun FieldSightRoot(openRequest: String? = null, onOpenHandled: () -> Unit = {}, 
                         is Screen.IssueDetail -> IssueDetailScreen(vm, screen.issueId)
                         Screen.Messages -> MessagesScreen()
                         Screen.AddFarmer -> AddFarmerScreen(vm)
+                        Screen.Attention -> AttentionScreen(vm)
                         Screen.Feed -> FeedScreen(vm)
                         Screen.NewPost -> NewPostScreen(vm)
                         is Screen.FeedComments -> FeedCommentsScreen(vm, screen.postId)

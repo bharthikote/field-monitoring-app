@@ -44,6 +44,7 @@ import com.fieldmonitoring.app.ui.components.AppIcons
 import com.fieldmonitoring.app.ui.components.ConfirmDialog
 import com.fieldmonitoring.app.ui.components.FieldSightLogo
 import com.fieldmonitoring.app.ui.components.FsCard
+import com.fieldmonitoring.app.ui.components.TonalButton
 import com.fieldmonitoring.app.ui.theme.Fs
 import com.fieldmonitoring.app.ui.theme.FsShape
 import com.fieldmonitoring.app.ui.theme.FsText
@@ -86,16 +87,22 @@ fun HomeScreen(vm: AppViewModel) {
             Text("Hello, ${user?.name ?: ""}", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
             Text(Format.role(user?.role ?: ""), style = FsText.Label)
             Spacer(Modifier.height(10.dp))
-            val waiting = status.pending + status.attention
-            Text(
-                when {
-                    status.syncing -> "Syncing..."
-                    waiting == 0 -> "Everything is synced (${Format.ago(status.lastSyncAt)})"
-                    else -> "$waiting record(s) waiting to be sent"
-                },
-                color = if (waiting == 0) Fs.Leaf else Fs.Accent,
-                fontWeight = FontWeight.Bold,
-            )
+            if (status.syncing || status.pending > 0 || status.attention == 0) {
+                Text(
+                    when {
+                        status.syncing -> "Syncing..."
+                        status.pending > 0 -> "${status.pending} record(s) waiting to be sent"
+                        else -> "Everything is synced (${Format.ago(status.lastSyncAt)})"
+                    },
+                    color = if (status.pending == 0) Fs.Leaf else Fs.Accent,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            // Refused records never go through by themselves: say so, and open the list.
+            if (status.attention > 0) {
+                Spacer(Modifier.height(8.dp))
+                TonalButton("${status.attention} record(s) need attention", { vm.open(Screen.Attention) }, icon = AppIcons.Warning)
+            }
             if (!vm.repo.hasBundle()) {
                 Text("Connect to the internet once to download your villages and farmers.", style = FsText.Label)
             }
